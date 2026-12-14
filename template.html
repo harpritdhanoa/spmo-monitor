@@ -113,7 +113,7 @@
 </section>
 
 <section class="card">
-  <h2>SPMO — daily since inception (Oct 2015)</h2>
+  <h2>SPMO — daily price (TradingView)</h2>
   <div class="tvwrap" style="height:540px; border:1px solid var(--border); border-radius:8px; overflow:hidden">
     <div class="tradingview-widget-container" style="height:100%; width:100%">
       <div class="tradingview-widget-container__widget" style="height:100%; width:100%"></div>
@@ -122,7 +122,6 @@
         "autosize": true,
         "symbol": "AMEX:SPMO",
         "interval": "D",
-        "range": "ALL",
         "style": "2",
         "timezone": "Europe/London",
         "theme": "dark",
@@ -140,7 +139,7 @@
       </script>
     </div>
   </div>
-  <p class="note" style="margin-top:8px">Full TradingView chart — switch line/candles, add indicators, compare symbols (e.g. against SPY), draw, change ranges, go fullscreen. Churns take effect after the close of the 3rd Friday of March and September.</p>
+  <p class="note" style="margin-top:8px">Full TradingView chart on a <b>daily</b> interval — use the range bar along the bottom (1D … All) for longer history, switch line/candles, add indicators, compare against SPY, draw, go fullscreen. Churns take effect after the close of the 3rd Friday of March and September. <b>Note:</b> TradingView's free embed quotes the Cboe One feed, delayed ~15 minutes and showing pre/post-market prints, so the figure in this chart can differ slightly from the official consolidated close used everywhere else on this page.</p>
 </section>
 
 <section class="card">
@@ -178,7 +177,7 @@
 </section>
 
 <section class="card">
-  <h2>Rebalance radar — if the September churn happened today</h2>
+  <h2>Rebalance radar — if the <span id="radar-month">next</span> churn happened today</h2>
   <div class="movers" id="radar-summary" style="margin-bottom:12px"></div>
   <div class="toolbar" id="radar-filters"></div>
   <div class="tablebox" style="max-height:560px">
@@ -277,6 +276,13 @@ document.getElementById('pill-asof').innerHTML = 'Data as of <b>'+DATA.asOf+'</b
 document.getElementById('pill-rebal').textContent = DATA.rebalDate;
 document.getElementById('pill-next').textContent = DATA.nextRebal;
 document.getElementById('note-next').textContent = DATA.nextRebal;
+// Churn month names, derived from the actual next rebalance date rather than hardcoded:
+// S&P sets the book from the last business day of the month BEFORE the churn month.
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const _churnIdx = +DATA.nextRebal.slice(5,7) - 1;
+const CHURN_M = MONTHS[_churnIdx];
+const REF_M   = MONTHS[(_churnIdx + 11) % 12];
+{ const el=document.getElementById('radar-month'); if(el) el.textContent=CHURN_M; }
 document.getElementById('foot-asof').textContent = DATA.asOf;
 (()=>{
   const a=new Date(DATA.rebalDate), b=new Date(DATA.nextRebal), t=new Date(DATA.asOf);
@@ -311,13 +317,20 @@ document.getElementById('movers').innerHTML =
   const x=i=>L+(W-L-R)*i/(dates.length-1);
   const y=v=>T+(H-T-B)*(1-v/ymax);
   const colors=['#4aa8ff','#9d7bff','#3fb950','#d29922','#f85149','#39c5cf','#ff9bce','#c9d1d9'];
+  const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  // "18 Sep", plus the year on the first label and whenever the year rolls over,
+  // so a cycle spanning New Year never shows two ambiguous "01-08"-style dates.
+  const axisLabel=(d,i)=>{
+    const lbl=(+d.slice(8,10))+' '+MON[+d.slice(5,7)-1];
+    return (i===0 || d.slice(0,4)!==dates[i-1].slice(0,4)) ? lbl+" '"+d.slice(2,4) : lbl;
+  };
   let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%">`;
   for(let g=0;g<=ymax;g+=ymax>8?2:1){
     s+=`<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="#242c38"/>`+
        `<text x="${L-8}" y="${y(g)+4}" text-anchor="end">${g}%</text>`;
   }
   dates.forEach((d,i)=>{ if(i%2===0||i===dates.length-1)
-    s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${d.slice(5)}</text>`; });
+    s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${axisLabel(d,i)}</text>`; });
   top.forEach((r,k)=>{
     const pts=r.s.map((v,i)=>`${x(i)},${y(v)}`).join(' ');
     s+=`<polyline points="${pts}" fill="none" stroke="${colors[k]}" stroke-width="2.2"><title>${r.t}</title></polyline>`;
@@ -401,7 +414,7 @@ if (RADAR) {
     `<b>How to read this:</b> every S&amp;P 500 name is scored on SPMO's recipe (12-month risk-adjusted momentum) as of ${RADAR.ref}. `+
     `Current holdings ranked ≤100 keep their seat; ranks 101–${RADAR.bufEdge} survive on the 20% buffer; below ${RADAR.bufEdge} they would be dropped. `+
     `Open seats go to the best-ranked outsiders (“would enter”); challengers are next in line. Δ rank = places gained/lost (positive = improving). `+
-    `<b>Provisional:</b> the real September churn uses end-August reference data — edge names will change. The engine matched 93–97% of actual selections on the last three churns.`;
+    `<b>Provisional:</b> the real ${CHURN_M} churn uses end-${REF_M} reference data — edge names will change. The engine matched 93–97% of actual selections on the last three churns.`;
   let rfilter='all';
   const fdefs=[['all','All'],['atrisk','At risk'],['enter','Would enter'],['buffer','Buffer'],['held','Held'],['challenger','Challengers']];
   document.getElementById('radar-filters').innerHTML =
